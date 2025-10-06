@@ -1,0 +1,25 @@
+{
+  "name": "golf-tournament-tracker",
+  "version": "1.0.0",
+  "description": "Application to track golf tournament data and send Discord notifications",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js",
+    "dev": "nodemon app.js"
+  },
+  "dependencies": {
+    "cheerio": "^1.0.0-rc.12",
+    "discord.js": "^14.21.0",
+    "dotenv": "^17.0.1",
+    "mysql2": "^3.6.0",
+    "node-fetch": "^2.6.9",
+    "better-sqlite3": "^9.2.2"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.1"
+  },
+  "engines": {
+    "node": ">=14.0.0"
+  },
+  "private": true
+}
