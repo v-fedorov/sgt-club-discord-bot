@@ -107,10 +107,6 @@ dist
 .yarn/install-state.gz
 .pnp.*
 
-# Configuration files (IMPORTANT)
-config/config.js
-config/*.local.js
-
 # Database files
 *.db
 *.sqlite
