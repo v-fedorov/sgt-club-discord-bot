@@ -51,8 +51,8 @@ const webhookQueue = (() => {
           item.statsType
         );
       } else {
-        // Default to course record notification
-        await sendCourseRecordNotification(
+        // Default to event record notification
+        await sendEventRecordNotification(
           item.playerName, 
           item.venue, 
           item.oldRecord, 
@@ -76,7 +76,7 @@ const webhookQueue = (() => {
   // Add a notification to the queue
   return {
     addToQueue: (item) => {
-      console.log(`Queueing webhook for ${item.type || 'course record'}`);
+      console.log(`Queueing webhook for ${item.type || 'event record'}`);
       queue.push(item);
       
       if (!processing) {
@@ -87,7 +87,7 @@ const webhookQueue = (() => {
 })();
 
 /**
- * Queue a course record notification
+ * Queue a event record notification
  * @param {string} playerName - Player name
  * @param {string} venue - Venue name
  * @param {string|number} oldRecord - Previous record score
@@ -96,9 +96,9 @@ const webhookQueue = (() => {
  * @param {string} eventName - Event name
  * @param {string} playerAvatarUrl - Player avatar URL
  */
-function notifyCourseRecord(playerName, venue, oldRecord, newRecord, roundData, eventName, playerAvatarUrl, scorecardUrl) {
+function notifyEventRecord(playerName, venue, oldRecord, newRecord, roundData, eventName, playerAvatarUrl, scorecardUrl) {
   webhookQueue.addToQueue({
-    type: 'course-record',
+    type: 'event-record',
     playerName,
     venue,
     oldRecord,
@@ -269,7 +269,7 @@ async function sendHoleInOneNotification(playerName, venue, holeNumber, par, eve
 }
 
 /**
- * Send Discord webhook for course record notification
+ * Send Discord webhook for event record notification
  * @param {string} playerName - Player name
  * @param {string} venue - Venue name
  * @param {string|number} oldRecord - Previous record score
@@ -279,8 +279,8 @@ async function sendHoleInOneNotification(playerName, venue, holeNumber, par, eve
  * @param {string} playerAvatarUrl - Player avatar URL
  * @returns {Promise<void>}
  */
-async function sendCourseRecordNotification(playerName, venue, oldRecord, newRecord, roundData, eventName, playerAvatarUrl, scorecardUrl) {
-  console.log(`Sending Discord notification for new course record at ${venue}: ${playerName} scored ${newRecord}`);
+async function sendEventRecordNotification(playerName, venue, oldRecord, newRecord, roundData, eventName, playerAvatarUrl, scorecardUrl) {
+  console.log(`Sending Discord notification for new event record at ${venue}: ${playerName} scored ${newRecord}`);
   
   try {
     const isTeam = playerName.includes(' & ');
@@ -301,7 +301,7 @@ async function sendCourseRecordNotification(playerName, venue, oldRecord, newRec
         inline: true
       },
       {
-        name: 'New Score',
+        name: 'New Score (NET)',
         value: `${newRecord}`,
         inline: true
       }
@@ -311,7 +311,7 @@ async function sendCourseRecordNotification(playerName, venue, oldRecord, newRec
       roundData.forEach(round => {
         fields.push({
           name: `Round ${round.round_number}`,
-          value: round.total_score,
+          value: round.total_score_net,
           inline: true
         })
       })
@@ -319,7 +319,7 @@ async function sendCourseRecordNotification(playerName, venue, oldRecord, newRec
 
     if (oldRecord !== 'None') {
       fields.push({
-        name: 'Previous Score',
+        name: 'Previous Score (NET)',
         value: `${oldRecord === null ? 'None' : oldRecord}`,
         inline: true
       })
@@ -691,31 +691,11 @@ async function testDiscordWebhook(webhookUrl) {
   }
 }
 
-/**
- * Validate a Discord webhook URL format
- * @param {string} url - The URL to validate
- * @returns {boolean} - True if valid, false otherwise
- */
-function isValidDiscordWebhookUrl(url) {
-  // Discord webhook URLs typically follow this pattern
-  const pattern = /^https:\/\/discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]+$/;
-  
-  if (!pattern.test(url)) {
-    console.error('Invalid Discord webhook URL format. URL should match pattern: https://discord.com/api/webhooks/ID/TOKEN');
-    return false;
-  }
-  
-  return true;
-}
-
 module.exports = {
-  notifyCourseRecord,
+  notifyEventRecord,
   notifyHoleInOne,
   notifyNewEvent,
   notifyWeeklyStandings,
   notifyEventWinners,
   testDiscordWebhook,
-  isValidDiscordWebhookUrl,
-  sendWeeklyStandingsSummary,
-  sendWeeklyEventWinners
 };

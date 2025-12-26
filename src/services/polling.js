@@ -291,13 +291,14 @@ async function setupPolling(connection, pollingInterval = APP_CONFIG.POLLING_INT
                 for (const hole of scorecard.holes) {
                   await connection.query(
                     `INSERT INTO scorecard_details 
-                     (scorecard_id, hole_number, par, score, putts, gir) 
-                     VALUES (?, ?, ?, ?, ?, ?) 
+                     (scorecard_id, hole_number, par, gross_score, net_score, putts, gir) 
+                     VALUES (?, ?, ?, ?, ?, ?, ?) 
                      ON DUPLICATE KEY UPDATE 
-                       score = VALUES(score),
+                       gross_score = VALUES(gross_score),
+                       net_score = VALUES(net_score),
                        putts = VALUES(putts),
                        gir = VALUES(gir)`,
-                    [scorecardId, hole.holeNumber, hole.par, hole.score, hole.putts, hole.gir]
+                    [scorecardId, hole.holeNumber, hole.par, hole.scoreGross, hole.scoreNet, hole.putts, hole.gir]
                   );
                   detailsStored++;
                 }

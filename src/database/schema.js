@@ -12,7 +12,7 @@ function getSQLiteTables() {
       club_id INTEGER PRIMARY KEY AUTOINCREMENT,
       club_name TEXT NOT NULL
     )`,
-    
+
     `CREATE TABLE IF NOT EXISTS tours (
       tour_id INTEGER PRIMARY KEY,
       club_id INTEGER NOT NULL,
@@ -22,7 +22,7 @@ function getSQLiteTables() {
       image_url TEXT,
       FOREIGN KEY (club_id) REFERENCES clubs(club_id)
     )`,
-    
+
     `CREATE TABLE IF NOT EXISTS events (
       event_id INTEGER PRIMARY KEY,
       tour_id INTEGER NOT NULL,
@@ -39,7 +39,7 @@ function getSQLiteTables() {
       course_conditions TEXT,
       FOREIGN KEY (tour_id) REFERENCES tours(tour_id)
     )`,
-    
+
     `CREATE TABLE IF NOT EXISTS players (
       player_id TEXT PRIMARY KEY,
       player_name TEXT NOT NULL,
@@ -47,13 +47,13 @@ function getSQLiteTables() {
       avatar_url TEXT,
       is_team INTEGER NOT NULL DEFAULT 0
     )`,
-    
+
     `CREATE TABLE IF NOT EXISTS leaderboards (
       leaderboard_id INTEGER PRIMARY KEY AUTOINCREMENT,
       event_id INTEGER NOT NULL UNIQUE,
       FOREIGN KEY (event_id) REFERENCES events(event_id)
     )`,
-    
+
     `CREATE TABLE IF NOT EXISTS player_standings (
       standing_id INTEGER PRIMARY KEY AUTOINCREMENT,
       leaderboard_id INTEGER NOT NULL,
@@ -73,13 +73,14 @@ function getSQLiteTables() {
       FOREIGN KEY (leaderboard_id) REFERENCES leaderboards(leaderboard_id),
       FOREIGN KEY (player_id) REFERENCES players(player_id)
     )`,
-    
+
     `CREATE TABLE IF NOT EXISTS scorecards (
       scorecard_id INTEGER PRIMARY KEY AUTOINCREMENT,
       player_id TEXT NOT NULL,
       event_id INTEGER NOT NULL,
       round_number INTEGER NOT NULL,
-      total_score INTEGER,
+      total_score_gross INTEGER,
+      total_score_net INTEGER,
       out_score INTEGER,
       in_score INTEGER,
       total_putts INTEGER,
@@ -97,13 +98,14 @@ function getSQLiteTables() {
       FOREIGN KEY (player_id) REFERENCES players(player_id),
       FOREIGN KEY (event_id) REFERENCES events(event_id)
     )`,
-    
+
     `CREATE TABLE IF NOT EXISTS scorecard_details (
       detail_id INTEGER PRIMARY KEY AUTOINCREMENT,
       scorecard_id INTEGER NOT NULL,
       hole_number INTEGER NOT NULL,
       par INTEGER NOT NULL,
-      score INTEGER,
+      gross_score INTEGER,
+      net_score INTEGER,
       putts INTEGER,
       gir INTEGER,
       fairway_hit INTEGER,
@@ -113,11 +115,12 @@ function getSQLiteTables() {
       UNIQUE(scorecard_id, hole_number),
       FOREIGN KEY (scorecard_id) REFERENCES scorecards(scorecard_id)
     )`,
-    
+
     `CREATE TABLE IF NOT EXISTS course_records (
       record_id INTEGER PRIMARY KEY AUTOINCREMENT,
       venue TEXT NOT NULL UNIQUE,
-      total_score INTEGER NOT NULL,
+      total_score_gross INTEGER NOT NULL,
+      total_score_net INTEGER,
       player_id TEXT NOT NULL,
       event_id INTEGER NOT NULL,
       scorecard_id INTEGER,
@@ -126,7 +129,7 @@ function getSQLiteTables() {
       FOREIGN KEY (event_id) REFERENCES events(event_id),
       FOREIGN KEY (scorecard_id) REFERENCES scorecards(scorecard_id)
     )`,
-    
+
     `CREATE TABLE IF NOT EXISTS hole_in_ones (
       achievement_id INTEGER PRIMARY KEY AUTOINCREMENT,
       player_id TEXT NOT NULL,
@@ -140,7 +143,7 @@ function getSQLiteTables() {
       FOREIGN KEY (event_id) REFERENCES events(event_id),
       FOREIGN KEY (scorecard_id) REFERENCES scorecards(scorecard_id)
     )`,
-    
+
     `CREATE TABLE IF NOT EXISTS team_members (
       team_member_id INTEGER PRIMARY KEY AUTOINCREMENT,
       team_id TEXT NOT NULL,
@@ -152,7 +155,7 @@ function getSQLiteTables() {
       FOREIGN KEY (team_id) REFERENCES players(player_id),
       FOREIGN KEY (player_id) REFERENCES players(player_id)
     )`,
-    
+
     `CREATE TABLE IF NOT EXISTS player_statistics (
       stat_id INTEGER PRIMARY KEY AUTOINCREMENT,
       player_id TEXT NOT NULL,
@@ -173,7 +176,7 @@ function getSQLiteTables() {
       FOREIGN KEY (player_id) REFERENCES players(player_id),
       FOREIGN KEY (tour_id) REFERENCES tours(tour_id)
     )`,
-    
+
     `CREATE TABLE IF NOT EXISTS event_statistics (
       stat_id INTEGER PRIMARY KEY AUTOINCREMENT,
       event_id INTEGER NOT NULL,
@@ -182,7 +185,7 @@ function getSQLiteTables() {
       created_at TEXT DEFAULT (datetime('now')),
       FOREIGN KEY (event_id) REFERENCES events(event_id)
     )`,
-    
+
     `CREATE TABLE IF NOT EXISTS notifications_sent (
       notification_id INTEGER PRIMARY KEY AUTOINCREMENT,
       notification_type TEXT NOT NULL CHECK(notification_type IN ('new_event','course_record','hole_in_one','weekly_standings','event_winner')),
@@ -205,7 +208,7 @@ function getMySQLTables() {
       club_name VARCHAR(255) NOT NULL,
       PRIMARY KEY (club_id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci`,
-    
+
     `CREATE TABLE IF NOT EXISTS tours (
       tour_id INT NOT NULL,
       club_id INT NOT NULL,
@@ -217,7 +220,7 @@ function getMySQLTables() {
       KEY club_id (club_id),
       CONSTRAINT tours_ibfk_1 FOREIGN KEY (club_id) REFERENCES clubs(club_id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci`,
-    
+
     `CREATE TABLE IF NOT EXISTS events (
       event_id INT NOT NULL,
       tour_id INT NOT NULL,
@@ -236,7 +239,7 @@ function getMySQLTables() {
       KEY tour_id (tour_id),
       CONSTRAINT events_ibfk_1 FOREIGN KEY (tour_id) REFERENCES tours(tour_id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci`,
-    
+
     `CREATE TABLE IF NOT EXISTS players (
       player_id VARCHAR(50) NOT NULL,
       player_name VARCHAR(255) NOT NULL,
@@ -245,7 +248,7 @@ function getMySQLTables() {
       is_team TINYINT UNSIGNED NOT NULL DEFAULT 0,
       PRIMARY KEY (player_id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci`,
-    
+
     `CREATE TABLE IF NOT EXISTS leaderboards (
       leaderboard_id INT NOT NULL AUTO_INCREMENT,
       event_id INT NOT NULL,
@@ -253,7 +256,7 @@ function getMySQLTables() {
       UNIQUE KEY event_id_unique (event_id),
       CONSTRAINT leaderboards_ibfk_1 FOREIGN KEY (event_id) REFERENCES events(event_id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci`,
-    
+
     `CREATE TABLE IF NOT EXISTS player_standings (
       standing_id INT NOT NULL AUTO_INCREMENT,
       leaderboard_id INT NOT NULL,
@@ -275,13 +278,14 @@ function getMySQLTables() {
       CONSTRAINT player_standings_ibfk_1 FOREIGN KEY (leaderboard_id) REFERENCES leaderboards(leaderboard_id),
       CONSTRAINT player_standings_ibfk_2 FOREIGN KEY (player_id) REFERENCES players(player_id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci`,
-    
+
     `CREATE TABLE IF NOT EXISTS scorecards (
       scorecard_id INT NOT NULL AUTO_INCREMENT,
       player_id VARCHAR(50) NOT NULL,
       event_id INT NOT NULL,
       round_number INT NOT NULL,
-      total_score INT,
+      total_score_gross INT,
+      total_score_net INT,
       out_score INT,
       in_score INT,
       total_putts INT,
@@ -301,13 +305,14 @@ function getMySQLTables() {
       CONSTRAINT scorecards_ibfk_1 FOREIGN KEY (player_id) REFERENCES players(player_id),
       CONSTRAINT scorecards_ibfk_2 FOREIGN KEY (event_id) REFERENCES events(event_id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci`,
-    
+
     `CREATE TABLE IF NOT EXISTS scorecard_details (
       detail_id INT NOT NULL AUTO_INCREMENT,
       scorecard_id INT NOT NULL,
       hole_number INT NOT NULL,
       par INT NOT NULL,
-      score INT,
+      gross_score INT,
+      net_score INT,
       putts INT,
       gir TINYINT(1),
       fairway_hit TINYINT(1),
@@ -319,11 +324,12 @@ function getMySQLTables() {
       KEY idx_scorecard_holes (scorecard_id),
       CONSTRAINT scorecard_details_ibfk_1 FOREIGN KEY (scorecard_id) REFERENCES scorecards(scorecard_id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci`,
-    
+
     `CREATE TABLE IF NOT EXISTS course_records (
       record_id INT NOT NULL AUTO_INCREMENT,
       venue VARCHAR(255) NOT NULL,
-      total_score INT NOT NULL,
+      total_score_gross INT NOT NULL,
+      total_score_net INT,
       player_id VARCHAR(50) NOT NULL,
       event_id INT NOT NULL,
       scorecard_id INT,
@@ -337,7 +343,7 @@ function getMySQLTables() {
       CONSTRAINT course_records_ibfk_2 FOREIGN KEY (event_id) REFERENCES events(event_id),
       CONSTRAINT course_records_ibfk_3 FOREIGN KEY (scorecard_id) REFERENCES scorecards(scorecard_id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci`,
-    
+
     `CREATE TABLE IF NOT EXISTS hole_in_ones (
       achievement_id INT NOT NULL AUTO_INCREMENT,
       player_id VARCHAR(50) NOT NULL,
@@ -354,7 +360,7 @@ function getMySQLTables() {
       CONSTRAINT hole_in_ones_ibfk_2 FOREIGN KEY (event_id) REFERENCES events(event_id),
       CONSTRAINT hole_in_ones_ibfk_3 FOREIGN KEY (scorecard_id) REFERENCES scorecards(scorecard_id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci`,
-    
+
     `CREATE TABLE IF NOT EXISTS team_members (
       team_member_id INT NOT NULL AUTO_INCREMENT,
       team_id VARCHAR(50) NOT NULL,
@@ -369,7 +375,7 @@ function getMySQLTables() {
       CONSTRAINT team_members_ibfk_1 FOREIGN KEY (team_id) REFERENCES players(player_id),
       CONSTRAINT team_members_ibfk_2 FOREIGN KEY (player_id) REFERENCES players(player_id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci`,
-    
+
     `CREATE TABLE IF NOT EXISTS player_statistics (
       stat_id INT NOT NULL AUTO_INCREMENT,
       player_id VARCHAR(50) NOT NULL,
@@ -394,7 +400,7 @@ function getMySQLTables() {
       CONSTRAINT player_statistics_ibfk_1 FOREIGN KEY (player_id) REFERENCES players(player_id),
       CONSTRAINT player_statistics_ibfk_2 FOREIGN KEY (tour_id) REFERENCES tours(tour_id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci`,
-    
+
     `CREATE TABLE IF NOT EXISTS event_statistics (
       stat_id INT NOT NULL AUTO_INCREMENT,
       event_id INT NOT NULL,
@@ -405,7 +411,7 @@ function getMySQLTables() {
       KEY idx_event_stats (event_id, stat_type),
       CONSTRAINT event_statistics_ibfk_1 FOREIGN KEY (event_id) REFERENCES events(event_id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci`,
-    
+
     `CREATE TABLE IF NOT EXISTS notifications_sent (
       notification_id INT NOT NULL AUTO_INCREMENT,
       notification_type ENUM('new_event','course_record','hole_in_one','weekly_standings','event_winner') NOT NULL,
@@ -436,19 +442,207 @@ function getSQLiteIndexes() {
 }
 
 /**
+ * Check if a column exists in a table (MySQL)
+ * @param {Object} connection - The database connection wrapper
+ * @param {string} tableName - The table name
+ * @param {string} columnName - The column name
+ * @returns {Promise<boolean>}
+ */
+async function columnExistsMySQL(connection, tableName, columnName) {
+  const result = await connection.query(
+      `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS 
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?`,
+      [tableName, columnName]
+  );
+  // Handle both mysql2 formats: [[rows], fields] or just rows
+  const rows = Array.isArray(result[0]) ? result[0] : result;
+  return rows && rows.length > 0;
+}
+
+/**
+ * Check if a column exists in a table (SQLite)
+ * @param {Object} connection - The database connection wrapper
+ * @param {string} tableName - The table name
+ * @param {string} columnName - The column name
+ * @returns {Promise<boolean>}
+ */
+async function columnExistsSQLite(connection, tableName, columnName) {
+  const result = await connection.query(`PRAGMA table_info(${tableName})`);
+  return result.some(col => col.name === columnName);
+}
+
+/**
+ * Run migrations for existing MySQL schemas
+ * @param {Object} connection - The database connection wrapper
+ * @returns {Promise<void>}
+ */
+async function runMySQLMigrations(connection) {
+  console.log('Checking for pending MySQL migrations...');
+
+  // Migration 1: scorecard_details - rename score to gross_score, add net_score
+  const hasGrossScoreDetails = await columnExistsMySQL(connection, 'scorecard_details', 'gross_score');
+  if (!hasGrossScoreDetails) {
+    const hasOldScoreColumn = await columnExistsMySQL(connection, 'scorecard_details', 'score');
+
+    if (hasOldScoreColumn) {
+      console.log('Migrating scorecard_details: renaming score to gross_score...');
+      await connection.query(`ALTER TABLE scorecard_details CHANGE COLUMN score gross_score INT NULL DEFAULT NULL`);
+    }
+
+    console.log('Migrating scorecard_details: adding net_score column...');
+    try {
+      await connection.query(`ALTER TABLE scorecard_details ADD COLUMN net_score INT NULL DEFAULT NULL AFTER gross_score`);
+    } catch (err) {
+      if (err.code !== 'ER_DUP_FIELDNAME') throw err;
+      console.log('  net_score column already exists, skipping...');
+    }
+  } else {
+    console.log('scorecard_details already migrated, skipping...');
+  }
+
+  // Migration 2: scorecards - rename total_score to total_score_gross, add total_score_net
+  const hasTotalScoreGross = await columnExistsMySQL(connection, 'scorecards', 'total_score_gross');
+  if (!hasTotalScoreGross) {
+    const hasOldTotalScore = await columnExistsMySQL(connection, 'scorecards', 'total_score');
+
+    if (hasOldTotalScore) {
+      console.log('Migrating scorecards: renaming total_score to total_score_gross...');
+      await connection.query(`ALTER TABLE scorecards CHANGE COLUMN total_score total_score_gross INT NULL DEFAULT NULL`);
+    }
+
+    console.log('Migrating scorecards: adding total_score_net column...');
+    try {
+      await connection.query(`ALTER TABLE scorecards ADD COLUMN total_score_net INT NULL DEFAULT NULL AFTER total_score_gross`);
+    } catch (err) {
+      if (err.code !== 'ER_DUP_FIELDNAME') throw err;
+      console.log('  total_score_net column already exists, skipping...');
+    }
+  } else {
+    console.log('scorecards already migrated, skipping...');
+  }
+
+  // Migration 3: course_records - rename total_score to total_score_gross, add total_score_net
+  const hasCourseRecordGross = await columnExistsMySQL(connection, 'course_records', 'total_score_gross');
+  if (!hasCourseRecordGross) {
+    const hasOldTotalScore = await columnExistsMySQL(connection, 'course_records', 'total_score');
+
+    if (hasOldTotalScore) {
+      console.log('Migrating course_records: renaming total_score to total_score_gross...');
+      await connection.query(`ALTER TABLE course_records CHANGE COLUMN total_score total_score_gross INT NOT NULL`);
+    }
+
+    console.log('Migrating course_records: adding total_score_net column...');
+    try {
+      await connection.query(`ALTER TABLE course_records ADD COLUMN total_score_net INT NULL AFTER total_score_gross`);
+    } catch (err) {
+      if (err.code !== 'ER_DUP_FIELDNAME') throw err;
+      console.log('  total_score_net column already exists, skipping...');
+    }
+  } else {
+    console.log('course_records already migrated, skipping...');
+  }
+}
+
+/**
+ * Run migrations for existing SQLite schemas
+ * @param {Object} connection - The database connection wrapper
+ * @returns {Promise<void>}
+ */
+async function runSQLiteMigrations(connection) {
+  console.log('Checking for pending SQLite migrations...');
+
+  // Migration 1: scorecard_details - rename score to gross_score, add net_score
+  const hasGrossScoreDetails = await columnExistsSQLite(connection, 'scorecard_details', 'gross_score');
+  if (!hasGrossScoreDetails) {
+    const hasOldScoreColumn = await columnExistsSQLite(connection, 'scorecard_details', 'score');
+
+    if (hasOldScoreColumn) {
+      console.log('Migrating scorecard_details: renaming score to gross_score...');
+      await connection.query(`ALTER TABLE scorecard_details RENAME COLUMN score TO gross_score`);
+    }
+  }
+
+  const hasNetScoreDetails = await columnExistsSQLite(connection, 'scorecard_details', 'net_score');
+  if (!hasNetScoreDetails) {
+    console.log('Migrating scorecard_details: adding net_score column...');
+    await connection.query(`ALTER TABLE scorecard_details ADD COLUMN net_score INTEGER`);
+  }
+
+  if (hasGrossScoreDetails && hasNetScoreDetails) {
+    console.log('scorecard_details already migrated, skipping...');
+  }
+
+  // Migration 2: scorecards - rename total_score to total_score_gross, add total_score_net
+  const hasTotalScoreGross = await columnExistsSQLite(connection, 'scorecards', 'total_score_gross');
+  if (!hasTotalScoreGross) {
+    const hasOldTotalScore = await columnExistsSQLite(connection, 'scorecards', 'total_score');
+
+    if (hasOldTotalScore) {
+      console.log('Migrating scorecards: renaming total_score to total_score_gross...');
+      await connection.query(`ALTER TABLE scorecards RENAME COLUMN total_score TO total_score_gross`);
+    }
+  }
+
+  const hasTotalScoreNet = await columnExistsSQLite(connection, 'scorecards', 'total_score_net');
+  if (!hasTotalScoreNet) {
+    console.log('Migrating scorecards: adding total_score_net column...');
+    await connection.query(`ALTER TABLE scorecards ADD COLUMN total_score_net INTEGER`);
+  }
+
+  if (hasTotalScoreGross && hasTotalScoreNet) {
+    console.log('scorecards already migrated, skipping...');
+  }
+
+  // Migration 3: course_records - rename total_score to total_score_gross, add total_score_net
+  const hasCourseRecordGross = await columnExistsSQLite(connection, 'course_records', 'total_score_gross');
+  if (!hasCourseRecordGross) {
+    const hasOldTotalScore = await columnExistsSQLite(connection, 'course_records', 'total_score');
+
+    if (hasOldTotalScore) {
+      console.log('Migrating course_records: renaming total_score to total_score_gross...');
+      await connection.query(`ALTER TABLE course_records RENAME COLUMN total_score TO total_score_gross`);
+    }
+  }
+
+  const hasCourseRecordNet = await columnExistsSQLite(connection, 'course_records', 'total_score_net');
+  if (!hasCourseRecordNet) {
+    console.log('Migrating course_records: adding total_score_net column...');
+    await connection.query(`ALTER TABLE course_records ADD COLUMN total_score_net INTEGER`);
+  }
+
+  if (hasCourseRecordGross && hasCourseRecordNet) {
+    console.log('course_records already migrated, skipping...');
+  }
+}
+
+/**
+ * Run migrations for existing schemas
+ * @param {Object} connection - The database connection wrapper
+ * @returns {Promise<void>}
+ */
+async function runMigrations(connection) {
+  if (connection.type === 'sqlite') {
+    await runSQLiteMigrations(connection);
+  } else {
+    await runMySQLMigrations(connection);
+  }
+  console.log('Migrations completed!');
+}
+
+/**
  * Create database schema if it doesn't exist
  * @param {Object} connection - The database connection wrapper
  * @returns {Promise<void>}
  */
 async function createDatabaseSchema(connection) {
   console.log(`Creating database schema for ${connection.type}...`);
-  
+
   const tables = connection.type === 'sqlite' ? getSQLiteTables() : getMySQLTables();
-  
+
   for (const tableQuery of tables) {
     await connection.query(tableQuery);
   }
-  
+
   // Create indexes for SQLite (MySQL indexes are in table definitions)
   if (connection.type === 'sqlite') {
     const indexes = getSQLiteIndexes();
@@ -456,7 +650,10 @@ async function createDatabaseSchema(connection) {
       await connection.query(indexQuery);
     }
   }
-  
+
+  // Run migrations for existing schemas
+  await runMigrations(connection);
+
   console.log('Database schema created successfully!');
 }
 

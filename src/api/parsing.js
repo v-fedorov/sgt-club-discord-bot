@@ -14,16 +14,16 @@ const { validateNumeric, extractEventIdFromLeaderboardUrl, extractIdsFromScoreca
  */
 async function fetchAndProcessTours(clubId) {
   console.log(`Fetching tours for club ID ${clubId}...`);
-  
+
   const url = API_CONFIG.TOURS_ENDPOINT.replace('{clubId}', clubId);
   const htmlContent = await makeApiRequest(url);
   const $ = cheerio.load(htmlContent);
-  
-  const tours = [];
 
-  // const container = $('#club-data-container').first().find('.container-fluid').first();
-  const container = $('.container-fluid').first();
+  const tours = [];
+  // Select the container-fluid that comes right after "ACTIVE TOURS"
+  const container = $('h2:contains("ACTIVE TOURS")').next('.container-fluid');
   const tourCards = container.find('.tour-card').get();
+
   for (const element of tourCards) {
     const tourElement = $(element);
     const tourLink = tourElement.find('a.tour-link').attr('href');
@@ -36,28 +36,20 @@ async function fetchAndProcessTours(clubId) {
         tourId = parseInt(tourIdMatch[1]);
       }
     }
-    
-    // Only proceed if we have a valid tour ID
+
     if (tourId) {
       const tour = {
         id: tourId,
-        name: tourElement.find('.text-sgt-white.text-uppercase').text().trim(),
+        name: tourElement.find('.text-sgt-white.text-uppercase').first().text().trim(),
         dateRange: tourElement.find('.text-sgt-light.text-nowrap.three-quarter-font').text().trim(),
         imageUrl: tourElement.find('.tour-image').attr('style')?.match(/url\(([^)]+)\)/)?.[1] || null,
         clubId: clubId
       };
-      
-      // Parse date range
-      const dateRangeParts = tour.dateRange.split(' - ');
-      if (dateRangeParts.length === 2) {
-        tour.startDate = parseDate(dateRangeParts[0]);
-        tour.endDate = parseDate(dateRangeParts[1]);
-      }
-      
+
       tours.push(tour);
     }
-  };
-  
+  }
+
   console.log(`Found ${tours.length} tours for club ID ${clubId}`);
   return tours;
 }
@@ -79,7 +71,9 @@ async function fetchAndProcessEvents(tourId, excludeOldEvents = true) {
   const hasCurrentEvents = $('.text-center.text-lg-start.text-sgt-white').length > 0;
 
   if (hasCurrentEvents || !excludeOldEvents) {
-    const container = excludeOldEvents ? $('.container-fluid').first() : $('.container-fluid');
+    // const container = excludeOldEvents ? $('.container-fluid').first() : $('.container-fluid');
+    // Select the container-fluid that comes right after "ACTIVE EVENTS"
+    const container = excludeOldEvents ? $('h2:contains("ACTIVE EVENTS")').next('.container-fluid'): $('.container-fluid');
     const eventCards = container.find('.event-card').get(); // Convert to array
 
     for (const element of eventCards) {

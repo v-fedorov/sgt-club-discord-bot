@@ -13,7 +13,7 @@ const DISCORD_BOT_CONFIG = {
 };
 
 // Database type: 'mysql' or 'sqlite'
-const DB_TYPE = process.env.DB_TYPE || 'sqlite';
+const DB_TYPE = process.env.DB_TYPE || 'mysql';
 
 // MySQL configuration
 const dbConfig = {

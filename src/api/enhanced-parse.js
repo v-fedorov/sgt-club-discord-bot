@@ -216,7 +216,13 @@ async function parseEnhancedScorecard(htmlContent, eventId, playerId, isTeam, co
   const statsHtml = await makeApiRequest(statsUrl);
   const $stats = cheerio.load(statsHtml);
   const statsTable = $stats('.stats-table');
-  
+
+  function getScorecardRow(roundElement, label) {
+    return roundElement.find("tr").filter(function () {
+      return $(this).find("td:first").text() === label
+    });
+  }
+
   $('.card-container').each((index, element) => {
     const roundElement = $(element);
     const roundTitle = roundElement.find('.text-center.text-lg-start.text-sgt-white.mb-0').text().trim();
@@ -225,43 +231,40 @@ async function parseEnhancedScorecard(htmlContent, eventId, playerId, isTeam, co
     // Extract detailed round statistics
     const outScore = safeParseInt(roundElement.find('.score-row').eq(0).find('td.highlight').eq(0).text().trim());
     const inScore = safeParseInt(roundElement.find('.score-row').eq(0).find('td.highlight').eq(1).text().trim());
-    
-    let totalScore = 0;
-    if (isTeam) {
-      const teamGrossRow = roundElement.find("tr.score-row").filter(function() {
-        return $(this).find("td.text-uppercase").text() === "TEAM" && 
-               $(this).find("td").eq(1).text() === "GROSS";
-      });
-      if (teamGrossRow.length > 0) {
-        totalScore = safeParseInt(teamGrossRow.find('td.highlight').eq(2).text().trim());
-      } else {
-        const teamGrossRow2 = roundElement.find("tr.score-row").filter(function() {
-          return $(this).find("td:first").text() === "GROSS"
-        }).find("td.text-center.highlight:last").text().trim()
-        totalScore = safeParseInt(teamGrossRow2);
-      }
-    } else {
-      const scoreRow = roundElement.find('.score-row').eq(0).find('td.highlight');
-      const totalScoreColumns = scoreRow.length;
-      totalScore = safeParseInt(scoreRow.eq(totalScoreColumns === 1 ? 0 : 2).text().trim());
-    }
-
-    // Extract hole-by-hole details
-    const holes = [];
-    const holeElements = roundElement.find('.score-row').eq(0).find('.hole-score');
-    const parRow = roundElement.find('.par-row');
-    const puttsRow = roundElement.find('.putts-row');
-    const girRow = roundElement.find('.gir-row');
-    const firRow = roundElement.find('.fir-row'); // If available
+    const holeRow = getScorecardRow(roundElement, 'HOLE').find('td');
+    const parRow = getScorecardRow(roundElement, 'PAR').find('.hole-score')
+    const puttsRow = getScorecardRow(roundElement, 'PUTTS').find('.hole-score')
+    const girRow = getScorecardRow(roundElement, 'GIR').find('.hole-score')
+    const firRow = getScorecardRow(roundElement, 'FIR').find('.hole-score')
     const totalHoles = roundElement.find('.hole-row td.text-center').filter(function() {
       return $(this).text() !== 'TOTAL'
     }).length
-    const fairwaysPossible = roundElement.find('.fir-row').find('td.miss').length + roundElement.find('.fir-row').find('td.hit').length
-    
-    for (let i = 0; i < holeElements.length && i < totalHoles; i++) {
+    const fairwaysPossible = firRow.find('td.miss').length + firRow.find('td.hit').length
+
+    let grossScoreRow = getScorecardRow(roundElement, 'GROSS');
+    let netScoreRow = getScorecardRow(roundElement, 'NET');
+
+    if (isTeam && grossScoreRow.length === 0) {
+      grossScoreRow = roundElement.find("tr.score-row").filter(function() {
+        return $(this).find("td.text-uppercase").text() === "TEAM" && 
+               $(this).find("td").eq(1).text() === "GROSS";
+      });
+      netScoreRow = roundElement.find("tr.score-row").filter(function() {
+        return $(this).find("td.text-uppercase").text() === "TEAM" &&
+            $(this).find("td").eq(1).text() === "NET";
+      });
+    }
+    const totalGrossScore = safeParseInt(grossScoreRow.find("td:last").text().trim())
+    const totalNetScore = safeParseInt(netScoreRow.find("td:last").text().trim())
+
+    // Extract hole-by-hole details
+    const holes = [];
+
+    for (let i = 0; i < holeRow.length && i < 19; i++) {
       const holeNumber = i + 1;
       const increment = holeNumber > 9 ? 2 : 1;
-      const score = safeParseInt($(holeElements[i]).text().trim());
+      const scoreGross = safeParseInt(grossScoreRow.find('td').eq(i + increment).text().trim());
+      const scoreNet = safeParseInt(netScoreRow.find('td').eq(i + increment).text().trim());
       const par = safeParseInt(parRow.find('td').eq(i + increment).text().trim());
       const putts = safeParseInt(puttsRow.find('td').eq(i + increment).text().trim());
       
@@ -276,7 +279,8 @@ async function parseEnhancedScorecard(htmlContent, eventId, playerId, isTeam, co
       holes.push({
         holeNumber,
         par,
-        score,
+        scoreGross,
+        scoreNet,
         putts,
         gir,
         fairwayHit: fir
@@ -310,24 +314,19 @@ async function parseEnhancedScorecard(htmlContent, eventId, playerId, isTeam, co
         sandSaves = parseInt(sandRow.eq(0).find('td').eq(1).find('div').eq(1).text().trim()) || 0
         sandAttempts = parseInt(sandRow.eq(1).find('td').eq(1).find('div').eq(1).text().trim()) || 0
       }
-      
-      // Calculate additional metrics
-      const drivingAccuracy = fairwaysPossible > 0 ? 
-        Math.round((fairwaysHit / fairwaysPossible) * 10000) / 100 : null;
-      const scramblingPercentage = sandAttempts > 0 ? 
-        Math.round((sandSaves / sandAttempts) * 10000) / 100 : null;
     }
 
     const totalPutts = safeParseInt(roundElement.find('.putts-row td.highlight').eq(2).text().trim());
     const totalGir = safeParseInt(roundElement.find('.gir-row td.highlight').eq(2).text().trim());
     
     // Only add round if it has valid data
-    if (totalScore > 0 || holes.some(h => h.score > 0)) {
+    if (totalGrossScore > 0 || holes.some(h => h.score > 0)) {
       rounds.push({
         playerId,
         eventId,
         roundNumber,
-        totalScore,
+        totalGrossScore,
+        totalNetScore,
         outScore,
         inScore,
         totalPutts,

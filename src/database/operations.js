@@ -2,7 +2,7 @@
  * Database operations for storing and retrieving data
  */
 const { validateNumeric } = require('../utils/helpers');
-const { notifyHoleInOne, notifyCourseRecord } = require('../notifications/discord');
+const { notifyHoleInOne, notifyEventRecord } = require('../notifications/discord');
 
 /**
  * Store leaderboard data with uniqueness per event
@@ -217,12 +217,13 @@ async function processScorecardData(connection, scorecardData, enableAlerts = tr
     
     // Insert or update the scorecard
     const [scorecardResult] = await connection.query(
-      'INSERT INTO scorecards (player_id, event_id, round_number, total_score, out_score, in_score, total_putts, total_gir) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE total_score = VALUES(total_score), out_score = VALUES(out_score), in_score = VALUES(in_score), total_putts = VALUES(total_putts), total_gir = VALUES(total_gir)',
+      'INSERT INTO scorecards (player_id, event_id, round_number, total_score_gross, total_score_net, out_score, in_score, total_putts, total_gir) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE total_score_gross = VALUES(total_score_gross), total_score_net = VALUES(total_score_net), out_score = VALUES(out_score), in_score = VALUES(in_score), total_putts = VALUES(total_putts), total_gir = VALUES(total_gir)',
       [
         scorecardData.playerId, 
         scorecardData.eventId,
         scorecardData.roundNumber,
-        scorecardData.totalScore,
+        scorecardData.totalGrossScore,
+        scorecardData.totalNetScore,
         scorecardData.outScore,
         scorecardData.inScore,
         scorecardData.totalPutts,
@@ -240,7 +241,7 @@ async function processScorecardData(connection, scorecardData, enableAlerts = tr
     }
 
     const [existingScorecardRows] = await connection.query(
-      'SELECT scorecard_id, round_number, total_score FROM sgt.scorecards WHERE player_id = ? AND event_id = ?',
+      'SELECT scorecard_id, round_number, total_score_gross, total_score_net FROM sgt.scorecards WHERE player_id = ? AND event_id = ?',
       [scorecardData.playerId, scorecardData.eventId]
     );
 
@@ -250,7 +251,8 @@ async function processScorecardData(connection, scorecardData, enableAlerts = tr
     } else {
       roundData.push({
         round_number: scorecardData.roundNumber,
-        total_score: scorecardData.totalScore,
+        total_score_gross: scorecardData.totalGrossScore,
+        total_score_net: scorecardData.totalNetScore,
       })
     }
 
@@ -337,18 +339,17 @@ async function checkForCourseRecord(connection, scorecardData, roundData, player
   if (!scorecardData.eventId) return;
   
   const [currentRecordRows] = await connection.query(
-    'SELECT cr.record_id, cr.total_score, p.player_name FROM sgt.course_records cr JOIN sgt.players p ON cr.player_id = p.player_id WHERE cr.event_id = ?',
+    'SELECT cr.record_id, cr.total_score_net, cr.total_score_gross, p.player_name FROM sgt.course_records cr JOIN sgt.players p ON cr.player_id = p.player_id WHERE cr.event_id = ?',
     [scorecardData.eventId]
   );
 
-  let currentScore = 0;
+  let currentScoreGross = 0;
+  let currentScoreNet = 0;
 
   roundData.forEach(round => {
-    currentScore += round.total_score;
+    currentScoreGross += round.total_score_gross;
+    currentScoreNet += round.total_score_net;
   })
-  
-  // Get the current score
-  // const currentScore = scorecardData.totalScore;
   
   // Check if this is a new record (lower score is better in golf)
   let isNewRecord = false;
@@ -358,30 +359,31 @@ async function checkForCourseRecord(connection, scorecardData, roundData, player
   if (currentRecordRows.length === 0) {
     // No existing record, this is the first one
     isNewRecord = true;
-    console.log(`First course record at ${venue}: ${playerName} with score ${currentScore}`);
+    console.log(`First course record at ${venue}: ${playerName} with score ${currentScoreNet}`);
   } else {
-    oldRecord = currentRecordRows[0].total_score;
+    oldRecord = currentRecordRows[0].total_score_net ? currentRecordRows[0].total_score_net : currentRecordRows[0].total_score_gross;
     oldRecordHolder = currentRecordRows[0].player_name;
     
-    if (currentScore > 0 && currentScore < oldRecord) {
+    if (currentScoreNet > 0 && currentScoreNet < oldRecord) {
       isNewRecord = true;
-      console.log(`New course record at ${venue}: ${playerName} with score ${currentScore} (previous: ${oldRecord} by ${oldRecordHolder})`);
+      console.log(`New course record at ${venue}: ${playerName} with score ${currentScoreNet} (previous: ${oldRecord} by ${oldRecordHolder})`);
     }
   }
   
+  console.log(playerName, venue, oldRecord, currentScoreNet)
   if (isNewRecord) {
     // Either insert new record or update existing one
     await connection.query(
-      'INSERT INTO course_records (venue, total_score, player_id, event_id) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE total_score = VALUES(total_score), player_id = VALUES(player_id), event_id = VALUES(event_id), scorecard_id = VALUES(scorecard_id), record_date = CURRENT_TIMESTAMP',
-      [venue, currentScore, scorecardData.playerId, scorecardData.eventId]
+      'INSERT INTO course_records (venue, total_score_gross, total_score_net, player_id, event_id) VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE total_score_gross = VALUES(total_score_gross), total_score_net = VALUES(total_score_net), player_id = VALUES(player_id), event_id = VALUES(event_id), scorecard_id = VALUES(scorecard_id), record_date = CURRENT_TIMESTAMP',
+      [venue, currentScoreGross, currentScoreNet, scorecardData.playerId, scorecardData.eventId]
     );
-    
+
     // Send Discord notification about the new record
-    await notifyCourseRecord(
+    await notifyEventRecord(
       playerName,
       venue,
       oldRecordHolder ? `${oldRecord} by ${oldRecordHolder}` : 'None',
-      currentScore,
+      currentScoreNet,
       roundData,
       eventName,
       playerAvatarUrl,
@@ -557,10 +559,11 @@ async function storeEnhancedScorecard(connection, scorecardRounds) {
   
   for (const round of scorecardRounds) {
     // Build dynamic column list for scorecards
-    const columns = ['player_id', 'event_id', 'round_number', 'total_score', 'out_score', 'in_score', 'total_putts', 'total_gir', 'completed'];
-    const values = [round.playerId, round.eventId, round.roundNumber, round.totalScore, round.outScore, round.inScore, round.totalPutts, round.totalGir, round.completed];
+    const columns = ['player_id', 'event_id', 'round_number', 'total_score_gross', 'total_score_net', 'out_score', 'in_score', 'total_putts', 'total_gir', 'completed'];
+    const values = [round.playerId, round.eventId, round.roundNumber, round.totalGrossScore, round.totalNetScore, round.outScore, round.inScore, round.totalPutts, round.totalGir, round.completed];
     const updateParts = [
-      'total_score = VALUES(total_score)',
+      'total_score_gross = VALUES(total_score_gross)',
+      'total_score_net = VALUES(total_score_net)',
       'out_score = VALUES(out_score)',
       'in_score = VALUES(in_score)',
       'total_putts = VALUES(total_putts)',
@@ -617,14 +620,15 @@ async function storeEnhancedScorecard(connection, scorecardRounds) {
         if (hole.score > 0) { // Only store holes with valid scores
           await connection.query(
             `INSERT INTO scorecard_details 
-             (scorecard_id, hole_number, par, score, putts, gir, fairway_hit) 
-             VALUES (?, ?, ?, ?, ?, ?, ?) 
+             (scorecard_id, hole_number, par, gross_score, net_score, putts, gir, fairway_hit) 
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?) 
              ON DUPLICATE KEY UPDATE 
-               score = VALUES(score),
+               gross_score = VALUES(gross_score),
+               net_score = VALUES(net_score),
                putts = VALUES(putts),
                gir = VALUES(gir),
                fairway_hit = VALUES(fairway_hit)`,
-            [scorecardId, hole.holeNumber, hole.par, hole.score, hole.putts, hole.gir, hole.fairwayHit]
+            [scorecardId, hole.holeNumber, hole.par, hole.scoreGross, hole.scoreNet, hole.putts, hole.gir, hole.fairwayHit]
           );
         }
       }
